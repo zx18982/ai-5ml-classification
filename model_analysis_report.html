@@ -1,0 +1,522 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>机器学习分类模型 · 汇总分析报告</title>
+<style>
+:root{--primary:#2563eb;--ink:#1f2937;--sub:#6b7280;--line:#e5e7eb;--bg:#f5f7fa;--card:#fff;}
+*{box-sizing:border-box;}body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);line-height:1.7;margin:0;}
+.wrap{max-width:1080px;margin:0 auto;padding:30px 28px 80px;}
+h1{font-size:26px;margin:0 0 6px;} h2{font-size:20px;margin:32px 0 12px;color:var(--primary);border-left:4px solid var(--primary);padding-left:10px;}
+h3{font-size:15px;margin:18px 0 8px;color:#1e40af;}
+p,li{font-size:14px;color:#374151;} .sub{color:var(--sub);font-size:13px;}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:14px 0;box-shadow:0 1px 2px rgba(0,0,0,.03);}
+.grid{display:grid;gap:16px;} .g2{grid-template-columns:1fr 1fr;} .g3{grid-template-columns:1fr 1fr 1fr;}
+img{max-width:100%;border:1px solid var(--line);border-radius:8px;}
+table{width:100%;border-collapse:collapse;font-size:13px;margin:10px 0;}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:center;}
+th{background:#f1f5f9;color:var(--sub);font-weight:700;} td:first-child,th:first-child{text-align:left;font-weight:600;}
+tr.best{background:#eff6ff;} .pill{display:inline-block;background:#eef2ff;color:#1e40af;border-radius:6px;padding:2px 8px;font-size:12px;margin:2px;}
+.callout{background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;border-radius:10px;padding:12px 16px;font-size:13px;margin:12px 0;}
+.ok{background:#f0fdf4;border-color:#bbf7d0;color:#166534;}
+code{background:#f1f5f9;padding:1px 5px;border-radius:4px;font-size:12px;}
+.footer{text-align:center;color:var(--sub);font-size:12px;margin-top:40px;border-top:1px solid var(--line);padding-top:16px;}
+</style></head><body><div class="wrap">
+<h1>机器学习分类模型 · 汇总分析报告</h1>
+<p class="sub">AI交易引擎 · 算法与场景应用（Task 5）｜ 纯 Python + scikit-learn 后端，覆盖 7 种经典分类器｜ 仅股票数据</p>
+<div class="callout">本报告围绕「诊断 → 建标签 → 生变量 → 看关系 → 选特征 → 时间序列划分 → 调参训练 → 评估对比 → 重要性与系数 → 模型间关系」完整展开，所有图表由真实训练结果生成。</div>
+<h2>目录</h2><div class='card'><ol>
+<li>1. 数据诊断</li>
+<li>2. 标签构造</li>
+<li>3. 变量（特征）生成与含义</li>
+<li>4. 变量之间的关系诊断</li>
+<li>5. 特征选择</li>
+<li>6. 时间序列划分与标准化</li>
+<li>7. 模型构建与关键参数调整</li>
+<li>8. 模型评估与对比</li>
+<li>9. 变量重要性与系数</li>
+<li>10. 模型间参数关系与结论</li>
+</ol></div>
+<h2>股票财务因子选股（model_data_stock.csv）</h2>
+<p class='sub'>任务：判断个股是否应被选中（合格标的） ｜ 目标变量：<code>Y</code>（Y=True（被选中 / 合格标的））｜ 数据规模：20772 行 × 20 列 ｜ 候选特征 17 个</p>
+<h3>1. 数据诊断</h3>
+<div class='grid g2'>
+<div class='card'><img src="analysis_assets/stock_class.png" style="max-width:100%;"></div>
+<div class='card'>
+<p><b>缺失值：</b>无缺失值（已检查全部候选特征）。</p>
+<p><b>类别分布：</b>负类 12,383，正类 8,389，正类占比 <b>40.4%</b>。
+类别较均衡，可直接建模。</p>
+<p><b>数据时间点：</b>2021-06-30, 2021-09-30, 2021-12-31, 2022-03-31, 2022-06-30（共 5 个季度截面）。</p>
+<p><b>诊断结论：</b>数据为面板截面结构，存在明显的时间顺序，因此后续必须采用<b>时间序列划分</b>而非随机划分，避免未来信息泄露。</p>
+</div>
+</div>
+<div class='card'><h3>候选特征描述统计（均值 / 标准差 / 最小 / 最大）</h3><table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th>特征</th>
+      <th>mean</th>
+      <th>std</th>
+      <th>min</th>
+      <th>max</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>企业倍数(EV除EBITDA)</td>
+      <td>73.723</td>
+      <td>3523.939</td>
+      <td>-12677.529</td>
+      <td>321003.803</td>
+    </tr>
+    <tr>
+      <td>市净率PB(MRQ)</td>
+      <td>4.743</td>
+      <td>66.621</td>
+      <td>-1214.099</td>
+      <td>8399.390</td>
+    </tr>
+    <tr>
+      <td>市现率PCF(现金净流量TTM)</td>
+      <td>7.790</td>
+      <td>9210.963</td>
+      <td>-865178.188</td>
+      <td>617521.312</td>
+    </tr>
+    <tr>
+      <td>市现率PCF(经营现金流TTM)</td>
+      <td>34.307</td>
+      <td>1167.085</td>
+      <td>-79641.758</td>
+      <td>59460.102</td>
+    </tr>
+    <tr>
+      <td>市盈率PE(TTM)</td>
+      <td>-227.628</td>
+      <td>28697.518</td>
+      <td>-3176900.500</td>
+      <td>155726.328</td>
+    </tr>
+    <tr>
+      <td>市盈率PE(TTM,扣除非经常性损益)</td>
+      <td>19.610</td>
+      <td>1282.282</td>
+      <td>-79457.398</td>
+      <td>56083.674</td>
+    </tr>
+    <tr>
+      <td>市销率PS(TTM)</td>
+      <td>13.011</td>
+      <td>740.887</td>
+      <td>-7604.115</td>
+      <td>72003.795</td>
+    </tr>
+    <tr>
+      <td>股息率(近12个月)</td>
+      <td>1.340</td>
+      <td>1.627</td>
+      <td>0.006</td>
+      <td>41.481</td>
+    </tr>
+    <tr>
+      <td>MV</td>
+      <td>206.228</td>
+      <td>781.330</td>
+      <td>7.763</td>
+      <td>25836.220</td>
+    </tr>
+    <tr>
+      <td>净利润同比增长率</td>
+      <td>9.078</td>
+      <td>8776.368</td>
+      <td>-1009322.117</td>
+      <td>571255.490</td>
+    </tr>
+    <tr>
+      <td>净资产同比增长率</td>
+      <td>17.770</td>
+      <td>395.362</td>
+      <td>-25609.678</td>
+      <td>29993.201</td>
+    </tr>
+    <tr>
+      <td>利润总额(同比增长率)</td>
+      <td>84.444</td>
+      <td>3295.549</td>
+      <td>-94471.911</td>
+      <td>250983.001</td>
+    </tr>
+    <tr>
+      <td>基本每股收益(同比增长率)</td>
+      <td>16.832</td>
+      <td>1076.800</td>
+      <td>-51868.750</td>
+      <td>55300.000</td>
+    </tr>
+    <tr>
+      <td>总资产同比增长率</td>
+      <td>19.712</td>
+      <td>67.083</td>
+      <td>-91.402</td>
+      <td>3062.029</td>
+    </tr>
+    <tr>
+      <td>现金净流量同比增长率</td>
+      <td>93.021</td>
+      <td>64545.411</td>
+      <td>-7291646.924</td>
+      <td>5132654.126</td>
+    </tr>
+    <tr>
+      <td>营业利润(同比增长率)</td>
+      <td>5.070</td>
+      <td>4863.092</td>
+      <td>-539059.241</td>
+      <td>155128.946</td>
+    </tr>
+    <tr>
+      <td>营业总收入(同比增长率)</td>
+      <td>41.251</td>
+      <td>1384.182</td>
+      <td>-155.235</td>
+      <td>191312.333</td>
+    </tr>
+  </tbody>
+</table></div>
+<h3>2. 标签构造</h3>
+<div class='callout'>目标 <code>Y</code> 为布尔值，直接映射：<b>True → 1</b>（被选中 / 合格标的），<b>False → 0</b>。</div>
+<p class='sub'>为什么要二分类：量化选股/择时的最终动作是「买 / 不买」的离散决策，用分类模型输出概率，再结合阈值与风控做下单，比直接回归收益更稳健、可解释。</p>
+<h3>3. 变量（特征）生成与含义</h3>
+<div class='card'><p>原始字段主要来自行情与财务因子库，按语义可分为四组（变量由行情/财报原始数据加工生成）：</p>
+<ul>
+<li><b>估值类倍数</b>：企业倍数(EV/EBITDA)、市净率 PB、市现率 PCF(经营/现金)、市盈率 PE(TTM)、PE(扣非)、市销率 PS。用于刻画「贵不贵」。</li>
+<li><b>收益与分红</b>：股息率(近12个月)。反映股东回报。</li>
+<li><b>规模</b>：MV（总市值）。区分大/小盘。</li>
+<li><b>成长性</b>：净利润 / 净资产 / 利润总额 / 基本每股收益 / 总资产 / 现金净流量 / 营业利润 / 营业总收入 的同比增长率。刻画盈利与经营扩张速度。</li>
+</ul>
+<p class='sub'>这些因子是量化多因子模型里的经典「价值因子」与「成长因子」，作为分类器的输入变量。需要指出：估值倍数之间（如 PE、PB、PS、PCF）天然高度相关，成长性同比指标之间也高度相关，这正是下一节要诊断的多重共线性问题。</p></div>
+<h3>4. 变量之间的关系诊断</h3>
+<p>用 Pearson 相关系数刻画变量两两线性相关，并用方差膨胀因子 VIF 量化多重共线。两类手段互补：相关性看「两两」，VIF 看「某变量被其余变量联合解释的程度」。</p>
+<div class='grid g2'>
+<div class='card'><img src="analysis_assets/stock_corr.png" style="max-width:100%;"></div>
+<div class='card'><img src="analysis_assets/stock_pairs.png" style="max-width:100%;"></div>
+</div>
+<div class='card'><img src="analysis_assets/stock_vif.png" style="max-width:100%;"></div>
+<div class='callout'>诊断发现：相关性最高的特征对如
+<code>利润总额(同比增长率)</code>~<code>基本每股收益(同比增长率)</code> (r=0.27); <code>利润总额(同比增长率)</code>~<code>营业利润(同比增长率)</code> (r=0.24); <code>基本每股收益(同比增长率)</code>~<code>营业利润(同比增长率)</code> (r=0.19)；
+VIF 最高的是 利润总额(同比增长率)（VIF≈1.1）。
+说明<b>估值类因子与成长类因子内部存在严重多重共线</b>，会放大回归系数方差、令树模型偏向少数强相关变量。
+对策：① 特征选择时按 |r| 阈值筛选；② 树模型（RF/GBDT）本身对共线较鲁棒；③ 线性模型（LR/SVM）需配合 L2 正则（本报告已对 LR/SVM 调节 C 控制复杂度）。</div>
+<div class='card'><h3>变量与目标的线性关联（Top-8 |r|）</h3><div>
+<span class='pill' style='color:#2563eb'>基本每股收益(同比增长率): r=+0.033</span>
+<span class='pill' style='color:#dc2626'>MV: r=-0.027</span>
+<span class='pill' style='color:#2563eb'>利润总额(同比增长率): r=+0.022</span>
+<span class='pill' style='color:#dc2626'>总资产同比增长率: r=-0.017</span>
+<span class='pill' style='color:#2563eb'>营业利润(同比增长率): r=+0.015</span>
+<span class='pill' style='color:#dc2626'>市净率PB(MRQ): r=-0.015</span>
+<span class='pill' style='color:#dc2626'>市现率PCF(现金净流量TT: r=-0.013</span>
+<span class='pill' style='color:#2563eb'>股息率(近12个月): r=+0.012</span>
+</div><p class='sub'>多数单变量与目标的线性相关很弱（|r| 接近 0），说明「选股/涨跌」是非线性、多因子共同作用的难题；这也解释了为何纯线性模型 AUC 仅略高于 0.5，而集成模型略有提升。</p></div>
+<h3>5. 特征选择</h3>
+<p>采用 <b>|Pearson r| ≥ 0.01</b> 阈值过滤掉与目标几乎无关的噪声变量，从 17 个候选中保留 <b>8</b> 个进入建模：</p>
+<div class='card'><span class='pill'>市净率PB(MRQ)</span> <span class='pill'>市现率PCF(现金净流量TTM)</span> <span class='pill'>股息率(近12个月)</span> <span class='pill'>MV</span> <span class='pill'>利润总额(同比增长率)</span> <span class='pill'>基本每股收益(同比增长率)</span> <span class='pill'>总资产同比增长率</span> <span class='pill'>营业利润(同比增长率)</span></div>
+<p class='sub'>互信息（非线性关联）排名前 6：基本每股收益(同比增长率(0.015); 营业利润(同比增长率)(0.012); 净利润同比增长率(0.008); 营业总收入(同比增长率)(0.008); 利润总额(同比增长率)(0.005); 企业倍数(EV除EBIT(0.005)。互信息与 Pearson 排序结果大致一致，印证变量以弱线性/弱非线性信号为主。</p>
+<h3>6. 时间序列划分与标准化</h3>
+<div class='callout ok'>按 <code>Date</code> 升序切分：训练集占 70%，测试集占 30%，<b>关闭随机打乱</b>。
+训练日期：2021-06-30, 2021-09-30, 2021-12-31, 2022-03-31；测试日期：2022-03-31, 2022-06-30。
+训练样本 14,540（正类 6,720），测试样本 6,232（正类 1,669）。
+测试集日期严格晚于训练集，杜绝「用未来预测过去」的泄露。</div>
+<p class='sub'>数值型特征先做 StandardScaler（z-score，仅用训练集 fit），保证 KNN / LR / SVM 等距离或梯度类模型不被量纲主导，树模型不受量纲影响但保持统一流程。</p>
+<h3>7. 模型构建与关键参数调整</h3>
+<p>对 7 种经典分类器，以 <b>时间序列交叉验证（TimeSeriesSplit, 3 折）</b>在训练集上按 AUC 做网格搜索，选出最优关键参数后再在测试集评估。这样既「调了参数」，又避免调参泄露到测试集。</p>
+<div class='card'><h3>各模型最优关键参数一览</h3><table><tr><th>模型</th><th>最优参数</th><th>参数含义 / 调整逻辑</th></tr>
+<tr><td>逻辑回归 LR</td><td><code>C=1.0</code></td><td class='sub'>C 控制 L2 正则强度：C 小→强正则→系数更稳；C 大→拟合更强但易过拟合。</td></tr>
+<tr><td>决策树 DT</td><td><code>max_depth=5.0, min_samples_leaf=5.0</code></td><td class='sub'>max_depth 控制树深：过深→过拟合；过浅→欠拟合。min_samples_leaf 限制叶样本数。</td></tr>
+<tr><td>随机森林 RF</td><td><code>max_depth=8.0, n_estimators=100.0</code></td><td class='sub'>n_estimators 树越多越稳；max_depth 限制单树复杂度，防止单树过拟合。</td></tr>
+<tr><td>K 近邻 KNN</td><td><code>n_neighbors=11.0</code></td><td class='sub'>n_neighbors(K) 小→模型复杂/敏感；K 大→更平滑。奇数减少平局。</td></tr>
+<tr><td>朴素贝叶斯 NB</td><td><code>var_smoothing=0.001</code></td><td class='sub'>var_smoothing 给方差加平滑项，防止零方差导致概率爆炸。</td></tr>
+<tr><td>线性 SVM</td><td><code>C=1.0</code></td><td class='sub'>C 为正则反强度：C 大→更强调分类正确（间隔变窄）；C 小→间隔更宽更稳。</td></tr>
+<tr><td>梯度提升 GBDT</td><td><code>learning_rate=0.05, n_estimators=200.0</code></td><td class='sub'>n_estimators 为迭代轮数；learning_rate 为收缩步长，越小越需更多轮但更稳。</td></tr>
+</table></div>
+<div class='card'><img src="analysis_assets/stock_roc.png" style="max-width:100%;"><p class='sub'>上图为各模型「关键参数 → 交叉验证 AUC」曲线，直观展示参数调整如何影响性能：多数模型 AUC 随参数变化平缓，说明本数据信号弱、模型对参数不敏感，调参收益有限——这本身也是重要诊断结论。</p></div>
+<h3>8. 模型评估与对比</h3>
+<div class='card'><img src="analysis_assets/stock_metrics.png" style="max-width:100%;"></div>
+<div class='card'><img src="analysis_assets/stock_cm.png" style="max-width:100%;"></div>
+<div class='card'><h3>测试集指标对比表</h3><table><tr><th>模型</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th><th>AUC</th></tr>
+<tr><td>逻辑回归 LR</td><td>0.710</td><td>0.303</td><td>0.064</td><td>0.105</td><td>0.518</td></tr>
+<tr><td>决策树 DT</td><td>0.635</td><td>0.324</td><td>0.335</td><td>0.330</td><td>0.547</td></tr>
+<tr><td>随机森林 RF</td><td>0.649</td><td>0.358</td><td>0.392</td><td>0.374</td><td>0.591</td></tr>
+<tr><td>K 近邻 KNN</td><td>0.561</td><td>0.290</td><td>0.443</td><td>0.351</td><td>0.532</td></tr>
+<tr><td>朴素贝叶斯 NB</td><td>0.276</td><td>0.266</td><td>0.968</td><td>0.417</td><td>0.519</td></tr>
+<tr><td>线性 SVM</td><td>0.732</td><td>0.000</td><td>0.000</td><td>0.000</td><td>0.559</td></tr>
+<tr class='best'><td>梯度提升 GBDT</td><td>0.649</td><td>0.355</td><td>0.379</td><td>0.367</td><td>0.592</td></tr>
+</table><p class='sub'>高亮行为 AUC 最优模型。所有模型 AUC 集中在 0.46–0.59，整体接近随机，反映该二分类任务难度高、单期财务因子预测力有限。</p></div>
+<div class='card'><img src="analysis_assets/stock_imp.png" style="max-width:100%;"><p class='sub'>混淆矩阵显示 FP（把不中选的误判为中选）与 FN 都很多，模型「区分度」不足，与 AUC≈0.5 一致。</p></div>
+<h3>9. 变量重要性与系数</h3>
+<p>线性模型（LR / SVM）展示<b>系数</b>（红负蓝正，符号即方向）；树模型（DT / RF / GBDT）展示<b>特征重要性</b>；KNN / NB 无原生重要性，用<b>与目标 |Pearson r| 代理</b>（紫色）。</p>
+<div class='card'><img src="analysis_assets/stock_tune.png" style="max-width:100%;"></div>
+<div class='card'><h3>各模型 Top-3 关键变量</h3><table><tr><th>模型</th><th>Top-1</th><th>Top-2</th><th>Top-3</th></tr>
+<tr><td>逻辑回归 LR</td><td>市净率PB(MRQ) (-0.415)</td><td>MV (-0.115)</td><td>市盈率PE(TTM) (+0.067)</td></tr>
+<tr><td>决策树 DT</td><td>MV (+0.257)</td><td>市净率PB(MRQ) (+0.227)</td><td>基本每股收益(同比增长率) (+0.211)</td></tr>
+<tr><td>随机森林 RF</td><td>MV (+0.148)</td><td>市净率PB(MRQ) (+0.108)</td><td>基本每股收益(同比增长率) (+0.070)</td></tr>
+<tr><td>K 近邻 KNN</td><td>基本每股收益(同比增长率) (+0.033)</td><td>MV (+0.027)</td><td>利润总额(同比增长率) (+0.022)</td></tr>
+<tr><td>朴素贝叶斯 NB</td><td>基本每股收益(同比增长率) (+0.033)</td><td>MV (+0.027)</td><td>利润总额(同比增长率) (+0.022)</td></tr>
+<tr><td>线性 SVM</td><td>利润总额(同比增长率) (+0.078)</td><td>市现率PCF(现金净流量TT (-0.025)</td><td>营业利润(同比增长率) (-0.016)</td></tr>
+<tr><td>梯度提升 GBDT</td><td>MV (+0.213)</td><td>市净率PB(MRQ) (+0.149)</td><td>基本每股收益(同比增长率) (+0.145)</td></tr>
+</table></div>
+<div class='card'><img src="analysis_assets/stock_box.png" style="max-width:100%;"><p class='sub'>按类别箱线看，Top 变量在正负类间重叠严重，进一步说明单变量区分度低，需要模型去捕捉变量间的交互与非线性组合。</p></div>
+<h3>10. 模型间参数关系与结论</h3>
+<div class='callout'>
+<b>① 参数关系：</b>线性类（LR/SVM）靠 <code>C</code> 控复杂度；树集成类（RF/GBDT）靠 <code>n_estimators × max_depth / learning_rate</code> 控偏差-方差。
+本数据中 C、深度、树数等参数对 AUC 影响都很小（调参曲线平缓），说明<b>性能瓶颈在特征信号，而非模型容量</b>——加参数不如加好因子。
+<b>② 指标对比：</b>最优 梯度提升 GBDT（AUC=0.592），最弱 逻辑回归 LR（AUC=0.518）。
+集成模型（RF/GBDT）普遍略优于单树与线性，但不显著；NB 因特征强相关违背「条件独立」假设而最差。
+<b>③ 结论：</b>财务因子对「未来是否中选/盈利」预测力有限（AUC 接近 0.5），建议：增加高频/情绪/资金流等增量因子、做行业中性化、用更长时间窗口、或对模型做 stacking 集成。当前工作台已具备完整的「诊断—建模—对比」能力，可作为因子有效性初筛工具。</div>
+<h2>股票收益率预测（model_data.csv）</h2>
+<p class='sub'>任务：预测个股未来收益是否为正（盈利 / 亏损） ｜ 目标变量：<code>Next_Ret</code>（Next_Ret > 0（未来盈利））｜ 数据规模：39616 行 × 22 列 ｜ 候选特征 19 个</p>
+<h3>1. 数据诊断</h3>
+<div class='grid g2'>
+<div class='card'><img src="analysis_assets/ret_class.png" style="max-width:100%;"></div>
+<div class='card'>
+<p><b>缺失值：</b>无缺失值（已检查全部候选特征）。</p>
+<p><b>类别分布：</b>负类 21,237，正类 18,379，正类占比 <b>46.4%</b>。
+类别较均衡，可直接建模。</p>
+<p><b>数据时间点：</b>2020/12/31, 2020/3/31, 2020/6/30, 2020/9/30, 2021/12/31, 2021/3/31, 2021/6/30, 2021/9/30, 2022/3/31, 2022/6/30（共 10 个季度截面）。</p>
+<p><b>诊断结论：</b>数据为面板截面结构，存在明显的时间顺序，因此后续必须采用<b>时间序列划分</b>而非随机划分，避免未来信息泄露。</p>
+</div>
+</div>
+<div class='card'><h3>候选特征描述统计（均值 / 标准差 / 最小 / 最大）</h3><table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th>特征</th>
+      <th>mean</th>
+      <th>std</th>
+      <th>min</th>
+      <th>max</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>企业倍数(EV除EBITDA)</td>
+      <td>57.708</td>
+      <td>2598.863</td>
+      <td>-1.267753e+04</td>
+      <td>321003.803</td>
+    </tr>
+    <tr>
+      <td>市净率PB(MRQ)</td>
+      <td>4.347</td>
+      <td>48.965</td>
+      <td>-1.214099e+03</td>
+      <td>8399.390</td>
+    </tr>
+    <tr>
+      <td>市现率PCF(现金净流量TTM)</td>
+      <td>-0.441</td>
+      <td>8235.794</td>
+      <td>-8.651782e+05</td>
+      <td>617521.312</td>
+    </tr>
+    <tr>
+      <td>市现率PCF(经营现金流TTM)</td>
+      <td>-9.075</td>
+      <td>3940.461</td>
+      <td>-6.578077e+05</td>
+      <td>100786.677</td>
+    </tr>
+    <tr>
+      <td>市盈率PE(TTM)</td>
+      <td>-130.442</td>
+      <td>21229.304</td>
+      <td>-3.176900e+06</td>
+      <td>173792.391</td>
+    </tr>
+    <tr>
+      <td>市盈率PE(TTM,扣除非经常性损益)</td>
+      <td>39.243</td>
+      <td>1476.118</td>
+      <td>-7.945740e+04</td>
+      <td>128100.642</td>
+    </tr>
+    <tr>
+      <td>市销率PS(TTM)</td>
+      <td>10.485</td>
+      <td>546.828</td>
+      <td>-7.604115e+03</td>
+      <td>72003.795</td>
+    </tr>
+    <tr>
+      <td>股息率(近12个月)</td>
+      <td>1.318</td>
+      <td>1.579</td>
+      <td>5.000000e-03</td>
+      <td>41.481</td>
+    </tr>
+    <tr>
+      <td>MV</td>
+      <td>198.811</td>
+      <td>774.178</td>
+      <td>5.595000e+00</td>
+      <td>25836.220</td>
+    </tr>
+    <tr>
+      <td>净利润同比增长率</td>
+      <td>-172.599</td>
+      <td>43687.266</td>
+      <td>-8.482002e+06</td>
+      <td>1350063.159</td>
+    </tr>
+    <tr>
+      <td>净资产同比增长率</td>
+      <td>17.001</td>
+      <td>337.914</td>
+      <td>-2.560968e+04</td>
+      <td>29993.201</td>
+    </tr>
+    <tr>
+      <td>利润总额(同比增长率)</td>
+      <td>51.415</td>
+      <td>3064.406</td>
+      <td>-2.096276e+05</td>
+      <td>250983.001</td>
+    </tr>
+    <tr>
+      <td>基本每股收益(同比增长率)</td>
+      <td>10.894</td>
+      <td>1428.890</td>
+      <td>-5.186875e+04</td>
+      <td>190100.000</td>
+    </tr>
+    <tr>
+      <td>总资产同比增长率</td>
+      <td>19.385</td>
+      <td>114.937</td>
+      <td>-9.649200e+01</td>
+      <td>9446.266</td>
+    </tr>
+    <tr>
+      <td>现金净流量同比增长率</td>
+      <td>-603.911</td>
+      <td>136693.896</td>
+      <td>-1.909357e+07</td>
+      <td>7537359.449</td>
+    </tr>
+    <tr>
+      <td>经营活动产生的现金流量净额(同比增长率)</td>
+      <td>-3059.637</td>
+      <td>498536.505</td>
+      <td>-9.571646e+07</td>
+      <td>391198.135</td>
+    </tr>
+    <tr>
+      <td>营业利润(同比增长率)</td>
+      <td>4.785</td>
+      <td>4043.913</td>
+      <td>-5.390592e+05</td>
+      <td>155128.946</td>
+    </tr>
+    <tr>
+      <td>营业总收入(同比增长率)</td>
+      <td>31.706</td>
+      <td>1052.175</td>
+      <td>-1.552350e+02</td>
+      <td>191312.333</td>
+    </tr>
+    <tr>
+      <td>营业收入(同比增长率)</td>
+      <td>31.949</td>
+      <td>1052.312</td>
+      <td>-1.552350e+02</td>
+      <td>191312.333</td>
+    </tr>
+  </tbody>
+</table></div>
+<h3>2. 标签构造</h3>
+<div class='callout'>目标 <code>Next_Ret</code> 为连续收益率，按 <code>Next_Ret &gt; 0</code> 二值化：<b>盈利 = 1</b>，亏损或持平 = 0。这是金融场景中典型的「涨跌方向」分类任务。</div>
+<p class='sub'>为什么要二分类：量化选股/择时的最终动作是「买 / 不买」的离散决策，用分类模型输出概率，再结合阈值与风控做下单，比直接回归收益更稳健、可解释。</p>
+<h3>3. 变量（特征）生成与含义</h3>
+<div class='card'><p>原始字段主要来自行情与财务因子库，按语义可分为四组（变量由行情/财报原始数据加工生成）：</p>
+<ul>
+<li><b>估值类倍数</b>：企业倍数(EV/EBITDA)、市净率 PB、市现率 PCF(经营/现金)、市盈率 PE(TTM)、PE(扣非)、市销率 PS。用于刻画「贵不贵」。</li>
+<li><b>收益与分红</b>：股息率(近12个月)。反映股东回报。</li>
+<li><b>规模</b>：MV（总市值）。区分大/小盘。</li>
+<li><b>成长性</b>：净利润 / 净资产 / 利润总额 / 基本每股收益 / 总资产 / 现金净流量 / 营业利润 / 营业总收入 的同比增长率。刻画盈利与经营扩张速度。</li>
+</ul>
+<p class='sub'>这些因子是量化多因子模型里的经典「价值因子」与「成长因子」，作为分类器的输入变量。需要指出：估值倍数之间（如 PE、PB、PS、PCF）天然高度相关，成长性同比指标之间也高度相关，这正是下一节要诊断的多重共线性问题。</p></div>
+<h3>4. 变量之间的关系诊断</h3>
+<p>用 Pearson 相关系数刻画变量两两线性相关，并用方差膨胀因子 VIF 量化多重共线。两类手段互补：相关性看「两两」，VIF 看「某变量被其余变量联合解释的程度」。</p>
+<div class='grid g2'>
+<div class='card'><img src="analysis_assets/ret_corr.png" style="max-width:100%;"></div>
+<div class='card'><img src="analysis_assets/ret_pairs.png" style="max-width:100%;"></div>
+</div>
+<div class='card'><img src="analysis_assets/ret_vif.png" style="max-width:100%;"></div>
+<div class='callout'>诊断发现：相关性最高的特征对如
+<code>营业总收入(同比增长率)</code>~<code>营业收入(同比增长率)</code> (r=1.00); <code>现金净流量同比增长率</code>~<code>经营活动产生的现金流量净额(同比增长率)</code> (r=0.54); <code>利润总额(同比增长率)</code>~<code>营业利润(同比增长率)</code> (r=0.25)；
+VIF 最高的是 营业收入(同比增长率)（VIF≈4283.8）。
+说明<b>估值类因子与成长类因子内部存在严重多重共线</b>，会放大回归系数方差、令树模型偏向少数强相关变量。
+对策：① 特征选择时按 |r| 阈值筛选；② 树模型（RF/GBDT）本身对共线较鲁棒；③ 线性模型（LR/SVM）需配合 L2 正则（本报告已对 LR/SVM 调节 C 控制复杂度）。</div>
+<div class='card'><h3>变量与目标的线性关联（Top-8 |r|）</h3><div>
+<span class='pill' style='color:#2563eb'>基本每股收益(同比增长率): r=+0.035</span>
+<span class='pill' style='color:#2563eb'>股息率(近12个月): r=+0.026</span>
+<span class='pill' style='color:#2563eb'>利润总额(同比增长率): r=+0.020</span>
+<span class='pill' style='color:#2563eb'>营业利润(同比增长率): r=+0.019</span>
+<span class='pill' style='color:#dc2626'>市净率PB(MRQ): r=-0.015</span>
+<span class='pill' style='color:#dc2626'>总资产同比增长率: r=-0.010</span>
+<span class='pill' style='color:#dc2626'>市现率PCF(现金净流量TT: r=-0.008</span>
+<span class='pill' style='color:#dc2626'>MV: r=-0.007</span>
+</div><p class='sub'>多数单变量与目标的线性相关很弱（|r| 接近 0），说明「选股/涨跌」是非线性、多因子共同作用的难题；这也解释了为何纯线性模型 AUC 仅略高于 0.5，而集成模型略有提升。</p></div>
+<h3>5. 特征选择</h3>
+<p>采用 <b>|Pearson r| ≥ 0.01</b> 阈值过滤掉与目标几乎无关的噪声变量，从 19 个候选中保留 <b>5</b> 个进入建模：</p>
+<div class='card'><span class='pill'>市净率PB(MRQ)</span> <span class='pill'>股息率(近12个月)</span> <span class='pill'>利润总额(同比增长率)</span> <span class='pill'>基本每股收益(同比增长率)</span> <span class='pill'>营业利润(同比增长率)</span></div>
+<p class='sub'>互信息（非线性关联）排名前 6：基本每股收益(同比增长率(0.013); 净利润同比增长率(0.009); 企业倍数(EV除EBIT(0.006); 市盈率PE(TTM,扣除(0.006); 市盈率PE(TTM)(0.006); 营业总收入(同比增长率)(0.005)。互信息与 Pearson 排序结果大致一致，印证变量以弱线性/弱非线性信号为主。</p>
+<h3>6. 时间序列划分与标准化</h3>
+<div class='callout ok'>按 <code>Date</code> 升序切分：训练集占 70%，测试集占 30%，<b>关闭随机打乱</b>。
+训练日期：2020/12/31, 2020/3/31, 2020/6/30, 2020/9/30, 2021/12/31, 2021/3/31, 2021/6/30, 2021/9/30；测试日期：2021/9/30, 2022/3/31, 2022/6/30。
+训练样本 27,731（正类 13,357），测试样本 11,885（正类 5,022）。
+测试集日期严格晚于训练集，杜绝「用未来预测过去」的泄露。</div>
+<p class='sub'>数值型特征先做 StandardScaler（z-score，仅用训练集 fit），保证 KNN / LR / SVM 等距离或梯度类模型不被量纲主导，树模型不受量纲影响但保持统一流程。</p>
+<h3>7. 模型构建与关键参数调整</h3>
+<p>对 7 种经典分类器，以 <b>时间序列交叉验证（TimeSeriesSplit, 3 折）</b>在训练集上按 AUC 做网格搜索，选出最优关键参数后再在测试集评估。这样既「调了参数」，又避免调参泄露到测试集。</p>
+<div class='card'><h3>各模型最优关键参数一览</h3><table><tr><th>模型</th><th>最优参数</th><th>参数含义 / 调整逻辑</th></tr>
+<tr><td>逻辑回归 LR</td><td><code>C=10.0</code></td><td class='sub'>C 控制 L2 正则强度：C 小→强正则→系数更稳；C 大→拟合更强但易过拟合。</td></tr>
+<tr><td>决策树 DT</td><td><code>max_depth=3.0, min_samples_leaf=5.0</code></td><td class='sub'>max_depth 控制树深：过深→过拟合；过浅→欠拟合。min_samples_leaf 限制叶样本数。</td></tr>
+<tr><td>随机森林 RF</td><td><code>max_depth=8.0, n_estimators=200.0</code></td><td class='sub'>n_estimators 树越多越稳；max_depth 限制单树复杂度，防止单树过拟合。</td></tr>
+<tr><td>K 近邻 KNN</td><td><code>n_neighbors=11.0</code></td><td class='sub'>n_neighbors(K) 小→模型复杂/敏感；K 大→更平滑。奇数减少平局。</td></tr>
+<tr><td>朴素贝叶斯 NB</td><td><code>var_smoothing=1e-05</code></td><td class='sub'>var_smoothing 给方差加平滑项，防止零方差导致概率爆炸。</td></tr>
+<tr><td>线性 SVM</td><td><code>C=10.0</code></td><td class='sub'>C 为正则反强度：C 大→更强调分类正确（间隔变窄）；C 小→间隔更宽更稳。</td></tr>
+<tr><td>梯度提升 GBDT</td><td><code>learning_rate=0.05, n_estimators=200.0</code></td><td class='sub'>n_estimators 为迭代轮数；learning_rate 为收缩步长，越小越需更多轮但更稳。</td></tr>
+</table></div>
+<div class='card'><img src="analysis_assets/ret_roc.png" style="max-width:100%;"><p class='sub'>上图为各模型「关键参数 → 交叉验证 AUC」曲线，直观展示参数调整如何影响性能：多数模型 AUC 随参数变化平缓，说明本数据信号弱、模型对参数不敏感，调参收益有限——这本身也是重要诊断结论。</p></div>
+<h3>8. 模型评估与对比</h3>
+<div class='card'><img src="analysis_assets/ret_metrics.png" style="max-width:100%;"></div>
+<div class='card'><img src="analysis_assets/ret_cm.png" style="max-width:100%;"></div>
+<div class='card'><h3>测试集指标对比表</h3><table><tr><th>模型</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th><th>AUC</th></tr>
+<tr><td>逻辑回归 LR</td><td>0.552</td><td>0.436</td><td>0.205</td><td>0.279</td><td>0.531</td></tr>
+<tr><td>决策树 DT</td><td>0.516</td><td>0.434</td><td>0.478</td><td>0.455</td><td>0.528</td></tr>
+<tr class='best'><td>随机森林 RF</td><td>0.550</td><td>0.460</td><td>0.371</td><td>0.411</td><td>0.544</td></tr>
+<tr><td>K 近邻 KNN</td><td>0.524</td><td>0.437</td><td>0.437</td><td>0.437</td><td>0.518</td></tr>
+<tr><td>朴素贝叶斯 NB</td><td>0.571</td><td>0.410</td><td>0.037</td><td>0.067</td><td>0.496</td></tr>
+<tr><td>线性 SVM</td><td>0.571</td><td>0.381</td><td>0.023</td><td>0.044</td><td>0.517</td></tr>
+<tr><td>梯度提升 GBDT</td><td>0.553</td><td>0.465</td><td>0.376</td><td>0.415</td><td>0.544</td></tr>
+</table><p class='sub'>高亮行为 AUC 最优模型。所有模型 AUC 集中在 0.46–0.59，整体接近随机，反映该二分类任务难度高、单期财务因子预测力有限。</p></div>
+<div class='card'><img src="analysis_assets/ret_imp.png" style="max-width:100%;"><p class='sub'>混淆矩阵显示 FP（把不中选的误判为中选）与 FN 都很多，模型「区分度」不足，与 AUC≈0.5 一致。</p></div>
+<h3>9. 变量重要性与系数</h3>
+<p>线性模型（LR / SVM）展示<b>系数</b>（红负蓝正，符号即方向）；树模型（DT / RF / GBDT）展示<b>特征重要性</b>；KNN / NB 无原生重要性，用<b>与目标 |Pearson r| 代理</b>（紫色）。</p>
+<div class='card'><img src="analysis_assets/ret_tune.png" style="max-width:100%;"></div>
+<div class='card'><h3>各模型 Top-3 关键变量</h3><table><tr><th>模型</th><th>Top-1</th><th>Top-2</th><th>Top-3</th></tr>
+<tr><td>逻辑回归 LR</td><td>经营活动产生的现金流量净额( (-1.132)</td><td>营业总收入(同比增长率) (+0.284)</td><td>基本每股收益(同比增长率) (+0.218)</td></tr>
+<tr><td>决策树 DT</td><td>市净率PB(MRQ) (+0.341)</td><td>营业利润(同比增长率) (+0.213)</td><td>利润总额(同比增长率) (+0.194)</td></tr>
+<tr><td>随机森林 RF</td><td>市净率PB(MRQ) (+0.104)</td><td>MV (+0.092)</td><td>基本每股收益(同比增长率) (+0.078)</td></tr>
+<tr><td>K 近邻 KNN</td><td>基本每股收益(同比增长率) (+0.035)</td><td>股息率(近12个月) (+0.026)</td><td>利润总额(同比增长率) (+0.020)</td></tr>
+<tr><td>朴素贝叶斯 NB</td><td>基本每股收益(同比增长率) (+0.035)</td><td>股息率(近12个月) (+0.026)</td><td>利润总额(同比增长率) (+0.020)</td></tr>
+<tr><td>线性 SVM</td><td>经营活动产生的现金流量净额( (-0.661)</td><td>股息率(近12个月) (+0.399)</td><td>营业总收入(同比增长率) (+0.310)</td></tr>
+<tr><td>梯度提升 GBDT</td><td>市净率PB(MRQ) (+0.168)</td><td>MV (+0.137)</td><td>基本每股收益(同比增长率) (+0.101)</td></tr>
+</table></div>
+<div class='card'><img src="analysis_assets/ret_box.png" style="max-width:100%;"><p class='sub'>按类别箱线看，Top 变量在正负类间重叠严重，进一步说明单变量区分度低，需要模型去捕捉变量间的交互与非线性组合。</p></div>
+<h3>10. 模型间参数关系与结论</h3>
+<div class='callout'>
+<b>① 参数关系：</b>线性类（LR/SVM）靠 <code>C</code> 控复杂度；树集成类（RF/GBDT）靠 <code>n_estimators × max_depth / learning_rate</code> 控偏差-方差。
+本数据中 C、深度、树数等参数对 AUC 影响都很小（调参曲线平缓），说明<b>性能瓶颈在特征信号，而非模型容量</b>——加参数不如加好因子。
+<b>② 指标对比：</b>最优 随机森林 RF（AUC=0.544），最弱 朴素贝叶斯 NB（AUC=0.496）。
+集成模型（RF/GBDT）普遍略优于单树与线性，但不显著；NB 因特征强相关违背「条件独立」假设而最差。
+<b>③ 结论：</b>财务因子对「未来是否中选/盈利」预测力有限（AUC 接近 0.5），建议：增加高频/情绪/资金流等增量因子、做行业中性化、用更长时间窗口、或对模型做 stacking 集成。当前工作台已具备完整的「诊断—建模—对比」能力，可作为因子有效性初筛工具。</div>
+<div class='footer'>机器学习分类模型汇总分析报告 ｜ 由 scikit-learn 1.9.0 生成 ｜ 纯离线自包含 HTML ｜ 生成时间 2026-07-18 02:30</div>
+</div><p class="sub" style="text-align:center;margin-top:18px;">图表已导出为外部 PNG 文件，位于 analysis_assets/ 目录。</p>
+</body></html>

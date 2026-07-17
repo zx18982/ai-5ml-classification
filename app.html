@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI交易引擎 · 机器学习分类算法工作台</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232563eb'/%3E%3Ctext x='16' y='22' font-size='15' font-family='Arial' fill='white' text-anchor='middle' font-weight='bold'%3EAI%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- 顶栏 -->
+<div class="topbar">
+  <div class="logo">
+    <div class="mark">AI</div>
+    <div>
+      <h1>AI交易引擎 · 机器学习分类算法工作台</h1>
+      <span>Task 5 · 算法与场景应用 · 9 步实战流程</span>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <a href="model_analysis_report.html" target="_blank" rel="noopener" class="report-entry" id="openReport" title="查看 7 种分类模型的汇总分析报告（诊断 / 变量关系 / 指标对比 / 特征重要性）">
+      <span class="ri-ico">▦</span> 模型汇总分析报告
+    </a>
+    <div class="ds-switch" id="dsSwitch">
+      <button data-ds="stock" class="active">股票财务因子选股</button>
+      <button data-ds="ret">股票收益率预测</button>
+    </div>
+  </div>
+</div>
+
+<div class="layout">
+  <!-- 左侧 9 步导航 -->
+  <div class="sidebar">
+    <div class="side-title">完整实战流程</div>
+    <div id="stepNav"></div>
+  </div>
+
+  <!-- 主内容 -->
+  <div class="main">
+
+    <!-- Step 0：前置知识 -->
+    <div class="panel" data-step="0">
+      <div class="page-title">前置知识 · 模型策略与评估指标</div>
+      <div class="page-sub">进入实战前，先理解算法选择策略与分类评估体系，这些概念贯穿后续每一步。</div>
+      <div class="card">
+        <div class="edu-grid">
+          <div class="edu-item full"><img src="images/edu/01_strategy.png" alt="算法选择策略">
+            <div class="edu-cap"><b>算法选择策略：先简单后复杂</b> — 先用逻辑回归建立基线，再上树模型，最后调参与特征工程。</div></div>
+          <div class="edu-item"><img src="images/edu/02_regression_metrics.png" alt="回归指标">
+            <div class="edu-cap"><b>回归指标</b>：RMSE / MAE / R²，用于连续值预测。</div></div>
+          <div class="edu-item"><img src="images/edu/03_classification_metrics.png" alt="分类指标">
+            <div class="edu-cap"><b>分类指标</b>：Accuracy / Precision / Recall / F1。</div></div>
+          <div class="edu-item"><img src="images/edu/04_confusion_matrix.png" alt="混淆矩阵">
+            <div class="edu-cap"><b>混淆矩阵</b>：FP（错误买入）在交易中最危险。</div></div>
+          <div class="edu-item"><img src="images/edu/05_roc_auc.png" alt="ROC/AUC">
+            <div class="edu-cap"><b>ROC/AUC</b>：AUC 衡量排序能力，>0.8 良好，0.5 随机。</div></div>
+        </div>
+      </div>
+      <div class="btn-row"><button class="btn primary" data-goto="1">开始实战 →</button></div>
+    </div>
+
+    <!-- Step 1：准备数据 -->
+    <div class="panel" data-step="1">
+      <div class="page-title">Step 1 · 准备数据</div>
+      <div class="page-sub">加载股票数据集，查看规模、特征与目标分布。数据已按日期排序，用于后续时间序列划分。</div>
+      <div class="card">
+        <h3><span class="dot"></span>数据集概览 · <span id="s1Name"></span></h3>
+        <div class="desc" id="s1Meta"></div>
+        <div class="stat-row" id="s1Stats"></div>
+      </div>
+      <div class="grid g-2">
+        <div class="card">
+          <h3><span class="dot"></span>目标分布</h3>
+          <div class="pie-wrap">
+            <div class="pie-box"><canvas id="s1Pie"></canvas></div>
+            <div class="legend" id="s1Legend"></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3><span class="dot"></span>数据预览（前 8 行）</h3>
+          <div class="tbl-scroll" id="s1Preview"></div>
+        </div>
+      </div>
+      <div class="btn-row"><button class="btn ghost" data-goto="0">← 前置知识</button><button class="btn primary" data-goto="2">下一步：构造标签 →</button></div>
+    </div>
+
+    <!-- Step 2：构造标签 -->
+    <div class="panel" data-step="2">
+      <div class="page-title">Step 2 · 构造标签</div>
+      <div class="page-sub">将目标变量转换为二分类标签（0/1），并查看正负类占比。</div>
+      <div class="card">
+        <h3><span class="dot"></span>标签定义</h3>
+        <div id="s2Desc"></div>
+        <div class="stat-row" id="s2Stats" style="margin-top:14px;"></div>
+      </div>
+      <div class="btn-row"><button class="btn ghost" data-goto="1">← 上一步</button><button class="btn primary" data-goto="3">下一步：选择特征 →</button></div>
+    </div>
+
+    <!-- Step 3：选择特征 -->
+    <div class="panel" data-step="3">
+      <div class="page-title">Step 3 · 选择特征</div>
+      <div class="page-sub">剔除标识列，计算每个特征与标签的 Pearson 相关系数，按阈值筛选特征。</div>
+      <div class="card">
+        <h3><span class="dot"></span>相关性阈值</h3>
+        <div class="inline-fields">
+          <div class="field">
+            <label>|Pearson r| 阈值：<b id="s3ThVal">0.01</b></label>
+            <input type="range" id="s3Th" min="0" max="0.1" step="0.005" value="0.01">
+            <div class="hint">保留 |r| ≥ 阈值 的特征，其余剔除。</div>
+          </div>
+          <div class="field">
+            <label>入选特征数</label>
+            <div class="stat" style="min-width:auto;"><div class="v" id="s3Count">-</div><div class="l">/ 共 <span id="s3Total"></span> 个</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h3><span class="dot"></span>特征与目标相关性（Top-15，红负 / 蓝正）</h3>
+        <div id="s3Bars"></div>
+      </div>
+      <div class="btn-row"><button class="btn ghost" data-goto="2">← 上一步</button><button class="btn primary" data-goto="4">下一步：时间序列划分 →</button></div>
+    </div>
+
+    <!-- Step 4：时间序列划分 -->
+    <div class="panel" data-step="4">
+      <div class="page-title">Step 4 · 时间序列划分</div>
+      <div class="page-sub">按日期升序划分，避免未来信息泄露（金融量化建模关键）。</div>
+      <div class="card">
+        <h3><span class="dot"></span>划分比例</h3>
+        <div class="field">
+          <label>训练集比例：<b id="s4RatioVal">70%</b></label>
+          <input type="range" id="s4Ratio" min="0.5" max="0.9" step="0.05" value="0.7">
+          <div class="hint">按“日期”而非“样本”划分，前 N% 的日期进训练集。</div>
+        </div>
+        <div class="callout info">时间序列划分强制关闭随机抽样，训练集日期严格早于测试集日期。</div>
+        <div class="stat-row" id="s4Stats"></div>
+      </div>
+      <div class="btn-row"><button class="btn ghost" data-goto="3">← 上一步</button><button class="btn primary" data-goto="5">下一步：训练模型 →</button></div>
+    </div>
+
+    <!-- Step 5：训练模型 -->
+    <div class="panel" data-step="5">
+      <div class="page-title">Step 5 · 训练模型</div>
+      <div class="page-sub">支持多选：可同时对比多个模型。点击卡片主体切换参数面板，点击右上角圆圈勾选/取消训练。共 7 种模型：逻辑回归 / 决策树 / 随机森林 / KNN / 朴素贝叶斯 / 线性 SVM / GBDT。</div>
+      <div class="card">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:13px;">
+          <h3 style="margin:0;"><span class="dot"></span>选择模型</h3>
+          <div class="s5-toolbar" style="margin-left:auto;display:flex;gap:8px;align-items:center;">
+            <span id="s5SelSummary" style="font-size:12px;color:var(--sub);"></span>
+            <button class="btn ghost" id="s5Baseline" style="padding:6px 12px;font-size:12px;">仅选基线</button>
+            <button class="btn ghost" id="s5All" style="padding:6px 12px;font-size:12px;">全选</button>
+            <button class="btn ghost" id="s5Clear" style="padding:6px 12px;font-size:12px;">清空</button>
+          </div>
+        </div>
+        <div class="grid g-4" id="s5Models"></div>
+        <div id="s5Estimate" class="hint" style="margin-top:10px;"></div>
+      </div>
+      <div class="card" id="s5ParamsCard">
+        <h3><span class="dot"></span><span id="s5ParamsTitle">模型关键参数</span></h3>
+        <div id="s5ParamsBody"><div class="callout">请先选择一个模型查看并调整关键参数。</div></div>
+      </div>
+      <div class="btn-row">
+        <button class="btn ghost" data-goto="4">← 上一步</button>
+        <button class="btn primary" id="trainBtn">开始训练</button>
+      </div>
+      <div class="card hidden" id="trainStatus" style="margin-top:16px;">
+        <div id="trainMsg">准备训练…</div>
+        <div class="progress"><div class="progress-bar" id="trainBar"></div></div>
+      </div>
+    </div>
+
+    <!-- Step 6：预测 -->
+    <div class="panel" data-step="6">
+      <div class="page-title">Step 6 · 预测</div>
+      <div class="page-sub">在测试集上输出预测标签与正类概率。</div>
+      <div class="card">
+        <h3><span class="dot"></span>预测结果预览</h3>
+        <div class="desc" id="s6Meta"></div>
+        <div class="tbl-scroll" id="s6Preview"></div>
+      </div>
+      <div class="btn-row"><button class="btn ghost" data-goto="5">← 上一步</button><button class="btn primary" data-goto="7">下一步：评估 →</button></div>
+    </div>
+
+    <!-- Step 7：评估 -->
+    <div class="panel" data-step="7">
+      <div class="page-title">Step 7 · 评估</div>
+      <div class="page-sub">指标对比、ROC 曲线与混淆矩阵，AUC 越接近 1 越好。</div>
+      <div class="card">
+        <h3><span class="dot"></span>多模型指标对比</h3>
+        <table id="s7Table"><thead><tr><th>模型</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th><th>AUC</th></tr></thead><tbody></tbody></table>
+        <div class="hint" style="font-size:11px;color:var(--sub);margin-top:6px;">绿色高亮行为 AUC 最优模型。</div>
+      </div>
+      <div class="grid g-2">
+        <div class="card"><h3><span class="dot"></span>ROC 曲线（多模型叠加）</h3><div class="chart-box"><canvas id="s7Roc"></canvas></div></div>
+        <div class="card"><h3><span class="dot"></span>混淆矩阵</h3>
+          <div class="field"><label>选择模型</label><select id="s7CmSel"></select></div>
+          <div class="cm" id="s7Cm"></div>
+          <div class="hint" style="font-size:11px;color:var(--sub);margin-top:10px;">对角线（绿）为预测正确；<span style="color:var(--neg)">FP=错误买入，交易中最危险</span>。</div>
+        </div>
+      </div>
+      <div class="btn-row"><button class="btn ghost" data-goto="6">← 上一步</button><button class="btn primary" data-goto="8">下一步：特征重要性 →</button></div>
+    </div>
+
+    <!-- Step 8：特征重要性 -->
+    <div class="panel" data-step="8">
+      <div class="page-title">Step 8 · 特征重要性</div>
+      <div class="page-sub">树模型给出特征重要性，逻辑回归给出系数方向，帮助理解驱动因子。</div>
+      <div class="card">
+        <div class="field"><label>选择模型</label><select id="s8Sel"></select></div>
+        <div id="s8Title" class="desc"></div>
+        <div class="chart-box" style="height:360px;"><canvas id="s8Chart"></canvas></div>
+      </div>
+      <div class="btn-row"><button class="btn ghost" data-goto="7">← 上一步</button><button class="btn primary" data-goto="9">下一步：保存结果 →</button></div>
+    </div>
+
+    <!-- Step 9：保存结果 -->
+    <div class="panel" data-step="9">
+      <div class="page-title">Step 9 · 保存结果</div>
+      <div class="page-sub">导出预测结果、评估指标与模型参数，用于归档或复现。</div>
+      <div class="card">
+        <h3><span class="dot"></span>导出</h3>
+        <div class="desc">下列文件在本地生成，不上传服务器。</div>
+        <div class="btn-row">
+          <button class="btn primary" id="expPred">下载预测结果 (CSV)</button>
+          <button class="btn ghost" id="expMetrics">下载评估指标 (JSON)</button>
+          <button class="btn ghost" id="expModel">下载模型参数 (JSON)</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3><span class="dot"></span>本次实战小结</h3>
+        <div id="s9Summary"></div>
+      </div>
+      <div class="btn-row"><button class="btn ghost" data-goto="8">← 上一步</button><button class="btn primary" data-goto="1">重新开始 →</button></div>
+    </div>
+
+    <div class="footer-note">AI交易引擎 · 机器学习分类算法工作台 ｜ 纯前端实现（逻辑回归 / 决策树 / 随机森林）｜ 数据仅在本地处理</div>
+  </div>
+</div>
+
+<script src="vendor/chart.umd.min.js"></script>
+<script src="app_data.js"></script>
+<script src="ml.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
